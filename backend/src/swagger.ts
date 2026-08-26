@@ -91,7 +91,15 @@ const options: swaggerJsdoc.Options = {
           type: 'object',
           properties: {
             success: { type: 'boolean', example: true },
-            sql: { type: 'string', example: "SELECT * FROM users WHERE username LIKE '%test%'" },
+            sql: { type: 'string', example: 'SELECT * FROM users WHERE username LIKE ?' },
+            params: {
+              type: 'array',
+              description: '按确定顺序排列的占位符参数',
+              items: {
+                oneOf: [{ type: 'string' }, { type: 'number' }],
+              },
+              example: ['%test%'],
+            },
           },
         },
         ESResponse: {
@@ -114,6 +122,7 @@ const options: swaggerJsdoc.Options = {
                 code: { type: 'integer', example: 2001 },
                 message: { type: 'string', example: '查询结构无效' },
                 details: { type: 'string', example: '详细错误信息' },
+                path: { type: 'string', example: 'root.rules[0]', description: '出错节点在查询树中的路径' },
               },
             },
           },
