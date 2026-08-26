@@ -14,6 +14,8 @@ export enum ErrorCode {
   QUERY_TOO_DEEP = 2006,
   TOO_MANY_RULES = 2007,
   EMPTY_QUERY = 2008,
+  TOO_MANY_NODES = 2009,
+  DANGEROUS_KEY = 2010,
   
   // 转换错误 3xxx
   SQL_CONVERSION_ERROR = 3001,
@@ -22,6 +24,9 @@ export enum ErrorCode {
   // 安全错误 4xxx
   RATE_LIMIT_EXCEEDED = 4001,
   INVALID_INPUT = 4002,
+  
+  // 配置错误 5xxx
+  CONFIG_LOAD_ERROR = 5001,
 }
 
 // 错误消息映射
@@ -38,12 +43,15 @@ export const ErrorMessages: Record<ErrorCode, string> = {
   [ErrorCode.QUERY_TOO_DEEP]: '查询嵌套层级过深',
   [ErrorCode.TOO_MANY_RULES]: '单个条件组规则数量过多',
   [ErrorCode.EMPTY_QUERY]: '查询条件不能为空',
+  [ErrorCode.TOO_MANY_NODES]: '查询节点总数过多',
+  [ErrorCode.DANGEROUS_KEY]: '查询包含危险对象键',
   
   [ErrorCode.SQL_CONVERSION_ERROR]: 'SQL 转换失败',
   [ErrorCode.ES_CONVERSION_ERROR]: 'Elasticsearch DSL 转换失败',
   
   [ErrorCode.RATE_LIMIT_EXCEEDED]: '请求频率超限，请稍后重试',
   [ErrorCode.INVALID_INPUT]: '输入包含非法字符',
+  [ErrorCode.CONFIG_LOAD_ERROR]: '字段配置加载失败',
 };
 
 // 自定义错误类
@@ -51,7 +59,9 @@ export class AppError extends Error {
   constructor(
     public code: ErrorCode,
     public details?: string,
-    public statusCode: number = 400
+    public statusCode: number = 400,
+    // 出错节点在查询树中的路径，例如 "root.rules[0].rules[1]"
+    public path?: string
   ) {
     super(ErrorMessages[code]);
     this.name = 'AppError';
@@ -64,6 +74,7 @@ export class AppError extends Error {
         code: this.code,
         message: this.message,
         details: this.details,
+        ...(this.path !== undefined ? { path: this.path } : {}),
       },
     };
   }

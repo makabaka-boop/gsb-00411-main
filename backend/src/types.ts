@@ -28,3 +28,36 @@ export interface BoolQuery {
   must_not?: ESQuery[];
   minimum_should_match?: number;
 }
+
+// SQL 转换结果：语句只包含占位符，参数按确定顺序单独返回
+export type SqlParam = string | number;
+
+export interface SqlResult {
+  sql: string;
+  params: SqlParam[];
+}
+
+// 字段值联合类型
+export type FieldValue = string | number | string[] | number[];
+
+// 树形 AST 节点（转换阶段的不可变中间表示）
+export interface AstRuleNode {
+  type: 'rule';
+  field: string;
+  operator: string;
+  value: FieldValue;
+  path: string;
+}
+
+export interface AstGroupNode {
+  type: 'group';
+  combinator: 'and' | 'or';
+  children: AstNode[];
+  path: string;
+}
+
+export type AstNode = AstRuleNode | AstGroupNode;
+
+export function isAstGroup(node: AstNode): node is AstGroupNode {
+  return node.type === 'group';
+}

@@ -6,8 +6,8 @@ import swaggerUi from 'swagger-ui-express';
 import { config, isProduction } from './config';
 import { logger, requestLogger } from './logger';
 import { errorHandler, AppError, ErrorCode } from './errors';
-import { validateAndSanitizeQuery } from './validator';
-import { convertToSQL, convertToES } from './converters';
+import { convertInputToSql, convertInputToEs } from './query/pipeline';
+import { getSnapshot } from './query/field-config';
 import { swaggerSpec } from './swagger';
 import { getFields, getOperators } from './fields-loader';
 
@@ -123,10 +123,11 @@ app.get('/health', (req, res) => {
  */
 app.post('/api/convert/sql', (req, res, next) => {
   try {
-    const query = validateAndSanitizeQuery(req.body);
-    const sql = convertToSQL(query, config.defaultTableName);
-    logger.info('SQL conversion successful', { rulesCount: query.rules.length });
-    res.json({ success: true, sql });
+    // 请求开始处取一次配置快照，整条链路使用同一份，避免看到半更新状态
+    const snapshot = getSnapshot();
+    const { sql, params } = convertInputToSql(req.body, config.defaultTableName, snapshot);
+    logger.info('SQL conversion successful');
+    res.json({ success: true, sql, params });
   } catch (error) {
     next(error);
   }
@@ -175,9 +176,9 @@ app.post('/api/convert/sql', (req, res, next) => {
  */
 app.post('/api/convert/es', (req, res, next) => {
   try {
-    const query = validateAndSanitizeQuery(req.body);
-    const esDsl = convertToES(query);
-    logger.info('ES conversion successful', { rulesCount: query.rules.length });
+    const snapshot = getSnapshot();
+    const esDsl = convertInputToEs(req.body, snapshot);
+    logger.info('ES conversion successful');
     res.json({ success: true, query: esDsl });
   } catch (error) {
     next(error);
