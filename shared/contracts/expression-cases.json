@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "description": "前后端共享的表达式转换契约样例。前端：frontendInput 经 convertToBackendFormat 必须得到 ast；后端：同一 ast 经分析管线必须得到 sql+params 与 es。双端共用本文件即证明语义一致。",
+  "cases": [
+    {
+      "name": "多层混合条件（AND/OR 三层嵌套）",
+      "frontendInput": {
+        "levelOperators": [
+          { "identifier": "AND", "level": 0 },
+          { "identifier": "OR", "level": 1 },
+          { "identifier": "AND", "level": 2 }
+        ],
+        "rules": [
+          { "identifier": "username", "operator": "contains", "value": "adm", "level": 0 },
+          {
+            "isGroup": true,
+            "level": 0,
+            "children": [
+              { "identifier": "status", "operator": "eq", "value": "active", "level": 1 },
+              {
+                "isGroup": true,
+                "level": 1,
+                "children": [
+                  { "identifier": "age", "operator": "gte", "value": 18, "level": 2 },
+                  { "identifier": "age", "operator": "lte", "value": 30, "level": 2 }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "ast": {
+        "combinator": "and",
+        "rules": [
+          { "field": "username", "operator": "contains", "value": "adm" },
+          {
+            "combinator": "or",
+            "rules": [
+              { "field": "status", "operator": "=", "value": "active" },
+              {
+                "combinator": "and",
+                "rules": [
+                  { "field": "age", "operator": ">=", "value": 18 },
+                  { "field": "age", "operator": "<=", "value": 30 }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "sql": "SELECT * FROM users WHERE username LIKE ? AND (status = ? OR (age >= ? AND age <= ?))",
+      "params": ["%adm%", "active", 18, 30],
+      "es": {
+        "query": {
+          "bool": {
+            "must": [
+              { "match": { "username": "adm" } },
+              {
+                "bool": {
+                  "should": [
+                    { "term": { "status": "active" } },
+                    {
+                      "bool": {
+                        "must": [
+                          { "range": { "age": { "gte": 18 } } },
+                          { "range": { "age": { "lte": 30 } } }
+                        ]
+                      }
+                    }
+                  ],
+                  "minimum_should_match": 1
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "数组与空值（in 列表、is_null、not_contains）",
+      "frontendInput": {
+        "levelOperators": [{ "identifier": "OR", "level": 0 }],
+        "rules": [
+          { "identifier": "status", "operator": "in", "value": "active,banned", "level": 0 },
+          { "identifier": "email", "operator": "is_null", "value": "", "level": 0 },
+          { "identifier": "username", "operator": "not_contains", "value": "spam", "level": 0 }
+        ]
+      },
+      "ast": {
+        "combinator": "or",
+        "rules": [
+          { "field": "status", "operator": "in", "value": ["active", "banned"] },
+          { "field": "email", "operator": "is_null", "value": "" },
+          { "field": "username", "operator": "not_contains", "value": "spam" }
+        ]
+      },
+      "sql": "SELECT * FROM users WHERE status IN (?, ?) OR email IS NULL OR username NOT LIKE ?",
+      "params": ["active", "banned", "%spam%"],
+      "es": {
+        "query": {
+          "bool": {
+            "should": [
+              { "terms": { "status": ["active", "banned"] } },
+              { "bool": { "must_not": [{ "exists": { "field": "email" } }] } },
+              { "bool": { "must_not": [{ "match": { "username": "spam" } }] } }
+            ],
+            "minimum_should_match": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "数值区间与日期（between 数值字符串归一化、日期比较）",
+      "frontendInput": {
+        "levelOperators": [{ "identifier": "AND", "level": 0 }],
+        "rules": [
+          { "identifier": "age", "operator": "between", "value": "18,30", "level": 0 },
+          { "identifier": "created_at", "operator": "gte", "value": "2024-01-01", "level": 0 }
+        ]
+      },
+      "ast": {
+        "combinator": "and",
+        "rules": [
+          { "field": "age", "operator": "between", "value": ["18", "30"] },
+          { "field": "created_at", "operator": ">=", "value": "2024-01-01" }
+        ]
+      },
+      "sql": "SELECT * FROM users WHERE age BETWEEN ? AND ? AND created_at >= ?",
+      "params": [18, 30, "2024-01-01"],
+      "es": {
+        "query": {
+          "bool": {
+            "must": [
+              { "range": { "age": { "gte": 18, "lte": 30 } } },
+              { "range": { "created_at": { "gte": "2024-01-01" } } }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -120,6 +120,83 @@ describe('convertToBackendFormat', () => {
     const result = convertToBackendFormat(query);
     expect(result.rules).toHaveLength(1);
   });
+
+  it('应处理三层混合嵌套', () => {
+    const query = {
+      levelOperators: [
+        { identifier: 'AND', level: 0 },
+        { identifier: 'OR', level: 1 },
+        { identifier: 'AND', level: 2 },
+      ],
+      rules: [
+        { identifier: 'username', operator: 'contains', value: 'adm', level: 0 },
+        {
+          isGroup: true,
+          level: 0,
+          children: [
+            { identifier: 'status', operator: 'eq', value: 'active', level: 1 },
+            {
+              isGroup: true,
+              level: 1,
+              children: [
+                { identifier: 'age', operator: 'gte', value: 18, level: 2 },
+                { identifier: 'age', operator: 'lte', value: 30, level: 2 },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const result = convertToBackendFormat(query);
+    expect(result).toEqual({
+      combinator: 'and',
+      rules: [
+        { field: 'username', operator: 'contains', value: 'adm' },
+        {
+          combinator: 'or',
+          rules: [
+            { field: 'status', operator: '=', value: 'active' },
+            {
+              combinator: 'and',
+              rules: [
+                { field: 'age', operator: '>=', value: 18 },
+                { field: 'age', operator: '<=', value: 30 },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it('特殊字符值应原样透传（由后端负责参数化）', () => {
+    const query = {
+      levelOperators: [{ identifier: 'AND', level: 0 }],
+      rules: [
+        { identifier: 'username', operator: 'eq', value: "x'; DROP TABLE users; --", level: 0 },
+      ],
+    };
+    const result = convertToBackendFormat(query);
+    expect(result.rules[0]).toEqual({
+      field: 'username',
+      operator: '=',
+      value: "x'; DROP TABLE users; --",
+    });
+  });
+
+  it('同一输入重复转换结果稳定', () => {
+    const query = {
+      levelOperators: [{ identifier: 'OR', level: 0 }],
+      rules: [
+        { identifier: 'status', operator: 'in', value: 'active,banned', level: 0 },
+        { identifier: 'email', operator: 'is_null', value: '', level: 0 },
+      ],
+    };
+    const first = convertToBackendFormat(query);
+    const second = convertToBackendFormat(query);
+    expect(second).toEqual(first);
+    expect(JSON.stringify(second)).toBe(JSON.stringify(first));
+  });
 });
 
 describe('isQueryValid', () => {

@@ -51,7 +51,8 @@ export class AppError extends Error {
   constructor(
     public code: ErrorCode,
     public details?: string,
-    public statusCode: number = 400
+    public statusCode: number = 400,
+    public path?: string
   ) {
     super(ErrorMessages[code]);
     this.name = 'AppError';
@@ -63,7 +64,10 @@ export class AppError extends Error {
       error: {
         code: this.code,
         message: this.message,
-        details: this.details,
+        // 保持统一错误结构；出错节点路径通过 details 暴露
+        details: this.path
+          ? `节点路径: ${this.path}${this.details ? `；${this.details}` : ''}`
+          : this.details,
       },
     };
   }

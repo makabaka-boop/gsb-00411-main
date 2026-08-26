@@ -6,10 +6,11 @@ import swaggerUi from 'swagger-ui-express';
 import { config, isProduction } from './config';
 import { logger, requestLogger } from './logger';
 import { errorHandler, AppError, ErrorCode } from './errors';
-import { validateAndSanitizeQuery } from './validator';
-import { convertToSQL, convertToES } from './converters';
+import { analyzeQuery } from './query/pipeline';
+import { convertToSQL } from './query/sql';
+import { convertToES } from './query/es';
 import { swaggerSpec } from './swagger';
-import { getFields, getOperators } from './fields-loader';
+import { getFields, getOperators, watchFieldsConfig } from './fields-loader';
 
 const app = express();
 
@@ -123,10 +124,10 @@ app.get('/health', (req, res) => {
  */
 app.post('/api/convert/sql', (req, res, next) => {
   try {
-    const query = validateAndSanitizeQuery(req.body);
-    const sql = convertToSQL(query, config.defaultTableName);
-    logger.info('SQL conversion successful', { rulesCount: query.rules.length });
-    res.json({ success: true, sql });
+    const { group, ast } = analyzeQuery(req.body);
+    const { sql, params } = convertToSQL(ast, config.defaultTableName);
+    logger.info('SQL conversion successful', { rulesCount: group.rules.length });
+    res.json({ success: true, sql, params });
   } catch (error) {
     next(error);
   }
@@ -175,9 +176,9 @@ app.post('/api/convert/sql', (req, res, next) => {
  */
 app.post('/api/convert/es', (req, res, next) => {
   try {
-    const query = validateAndSanitizeQuery(req.body);
-    const esDsl = convertToES(query);
-    logger.info('ES conversion successful', { rulesCount: query.rules.length });
+    const { group, ast } = analyzeQuery(req.body);
+    const esDsl = convertToES(ast);
+    logger.info('ES conversion successful', { rulesCount: group.rules.length });
     res.json({ success: true, query: esDsl });
   } catch (error) {
     next(error);
@@ -242,6 +243,8 @@ export { app };
 
 // 启动服务（仅在直接运行时）
 if (require.main === module) {
+  // 字段配置热更新：加载失败保留上一份有效配置
+  watchFieldsConfig();
   app.listen(config.port, () => {
     logger.info(`Server started`, {
       port: config.port,
