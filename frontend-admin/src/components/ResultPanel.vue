@@ -3,6 +3,7 @@ import { ref, computed } from 'vue';
 
 const props = defineProps<{
   sql: string;
+  params?: ReadonlyArray<string | number>;
   esQuery: object | null;
 }>();
 
@@ -66,6 +67,15 @@ async function copyToClipboard(text: string) {
         <div class="code-body">
           <pre v-if="activeTab === 'sql'"><code>{{ sql || '-- 添加查询条件后自动生成 SQL 语句' }}</code></pre>
           <pre v-else><code>{{ formattedES || '// 添加查询条件后自动生成 ES DSL' }}</code></pre>
+        </div>
+        <div v-if="activeTab === 'sql' && params && params.length" class="params-block">
+          <div class="params-title">绑定参数（与 $n 占位符顺序一致，用户值不进入 SQL 文本）</div>
+          <div class="params-list">
+            <span v-for="(p, i) in params" :key="i" class="param-chip">
+              <b>${{ i + 1 }}</b>
+              <span class="param-value">{{ typeof p === 'string' ? `"${p}"` : p }}</span>
+            </span>
+          </div>
         </div>
       </div>
     </div>
@@ -197,6 +207,48 @@ code {
   color: #a5f3fc;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.params-block {
+  padding: 12px 16px;
+  border-top: 1px solid #334155;
+  background: #0f172a;
+}
+
+.params-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+
+.params-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.param-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #e2e8f0;
+}
+
+.param-chip b {
+  color: #67e8f9;
+  font-weight: 700;
+}
+
+.param-value {
+  font-family: 'SF Mono', 'Fira Code', Consolas, monospace;
+  word-break: break-all;
 }
 
 @media (max-width: 640px) {

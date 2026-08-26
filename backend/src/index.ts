@@ -6,10 +6,22 @@ import swaggerUi from 'swagger-ui-express';
 import { config, isProduction } from './config';
 import { logger, requestLogger } from './logger';
 import { errorHandler, AppError, ErrorCode } from './errors';
-import { validateAndSanitizeQuery } from './validator';
-import { convertToSQL, convertToES } from './converters';
+import { convertToSql, convertToEs, PipelineOptions } from './query/pipeline';
+import { getFieldConfigStore } from './query/fields-store';
 import { swaggerSpec } from './swagger';
 import { getFields, getOperators } from './fields-loader';
+
+// 请求级转换选项：请求开始时获取一次配置快照，整个请求期间视图一致
+function buildPipelineOptions(): PipelineOptions {
+  return {
+    snapshot: getFieldConfigStore().getSnapshot(),
+    limits: {
+      maxDepth: config.maxQueryDepth,
+      maxNodes: config.maxQueryNodes,
+      maxRulesPerGroup: config.maxRulesPerGroup,
+    },
+  };
+}
 
 const app = express();
 
@@ -123,10 +135,12 @@ app.get('/health', (req, res) => {
  */
 app.post('/api/convert/sql', (req, res, next) => {
   try {
-    const query = validateAndSanitizeQuery(req.body);
-    const sql = convertToSQL(query, config.defaultTableName);
-    logger.info('SQL conversion successful', { rulesCount: query.rules.length });
-    res.json({ success: true, sql });
+    const result = convertToSql(req.body, {
+      ...buildPipelineOptions(),
+      tableName: config.defaultTableName,
+    });
+    logger.info('SQL conversion successful', { paramCount: result.params.length });
+    res.json({ success: true, sql: result.sql, params: result.params });
   } catch (error) {
     next(error);
   }
@@ -175,10 +189,9 @@ app.post('/api/convert/sql', (req, res, next) => {
  */
 app.post('/api/convert/es', (req, res, next) => {
   try {
-    const query = validateAndSanitizeQuery(req.body);
-    const esDsl = convertToES(query);
-    logger.info('ES conversion successful', { rulesCount: query.rules.length });
-    res.json({ success: true, query: esDsl });
+    const result = convertToEs(req.body, buildPipelineOptions());
+    logger.info('ES conversion successful');
+    res.json({ success: true, query: result });
   } catch (error) {
     next(error);
   }
@@ -242,6 +255,9 @@ export { app };
 
 // 启动服务（仅在直接运行时）
 if (require.main === module) {
+  // 字段配置热更新：文件变更后原子换快照，失败保留上一份有效配置
+  getFieldConfigStore().startWatching();
+
   app.listen(config.port, () => {
     logger.info(`Server started`, {
       port: config.port,

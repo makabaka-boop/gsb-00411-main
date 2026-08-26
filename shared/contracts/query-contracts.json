@@ -1,0 +1,392 @@
+{
+  "version": 1,
+  "description": "跨端查询转换契约：前端 convertToBackendFormat(builderOutput) 必须深等于 ruleGroup；后端以 ruleGroup 为输入必须产出 expect.sql / expect.params / expect.es。两端测试共用本文件。",
+  "table": "users",
+  "cases": [
+    {
+      "id": "simple-eq",
+      "description": "单层单条件等值匹配",
+      "builderOutput": {
+        "levelOperators": [{ "identifier": "AND", "level": 0 }],
+        "rules": [
+          { "identifier": "username", "operator": "eq", "value": "test", "level": 0 }
+        ]
+      },
+      "ruleGroup": {
+        "combinator": "and",
+        "rules": [
+          { "field": "username", "operator": "=", "value": "test" }
+        ]
+      },
+      "expect": {
+        "sql": "SELECT * FROM users WHERE username = $1",
+        "params": ["test"],
+        "es": { "bool": { "must": [{ "term": { "username": "test" } }] } }
+      }
+    },
+    {
+      "id": "and-contains-gt",
+      "description": "AND 组：文本包含 + 数字大于",
+      "builderOutput": {
+        "levelOperators": [{ "identifier": "AND", "level": 0 }],
+        "rules": [
+          { "identifier": "username", "operator": "contains", "value": "test", "level": 0 },
+          { "identifier": "age", "operator": "gt", "value": 18, "level": 0 }
+        ]
+      },
+      "ruleGroup": {
+        "combinator": "and",
+        "rules": [
+          { "field": "username", "operator": "contains", "value": "test" },
+          { "field": "age", "operator": ">", "value": 18 }
+        ]
+      },
+      "expect": {
+        "sql": "SELECT * FROM users WHERE username LIKE $1 ESCAPE '\\' AND age > $2",
+        "params": ["%test%", 18],
+        "es": {
+          "bool": {
+            "must": [
+              { "match": { "username": "test" } },
+              { "range": { "age": { "gt": 18 } } }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "or-status",
+      "description": "OR 组：select 枚举两个值",
+      "builderOutput": {
+        "levelOperators": [{ "identifier": "OR", "level": 0 }],
+        "rules": [
+          { "identifier": "status", "operator": "eq", "value": "active", "level": 0 },
+          { "identifier": "status", "operator": "eq", "value": "inactive", "level": 0 }
+        ]
+      },
+      "ruleGroup": {
+        "combinator": "or",
+        "rules": [
+          { "field": "status", "operator": "=", "value": "active" },
+          { "field": "status", "operator": "=", "value": "inactive" }
+        ]
+      },
+      "expect": {
+        "sql": "SELECT * FROM users WHERE status = $1 OR status = $2",
+        "params": ["active", "inactive"],
+        "es": {
+          "bool": {
+            "should": [
+              { "term": { "status": "active" } },
+              { "term": { "status": "inactive" } }
+            ],
+            "minimum_should_match": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "nested-mixed",
+      "description": "三层嵌套混合：AND(条件, OR(条件, AND(空值判断, 包含)))",
+      "builderOutput": {
+        "levelOperators": [
+          { "identifier": "AND", "level": 0 },
+          { "identifier": "OR", "level": 1 },
+          { "identifier": "AND", "level": 2 }
+        ],
+        "rules": [
+          { "identifier": "age", "operator": "gte", "value": 18, "level": 0 },
+          {
+            "isGroup": true,
+            "level": 0,
+            "children": [
+              { "identifier": "status", "operator": "eq", "value": "active", "level": 1 },
+              {
+                "isGroup": true,
+                "level": 1,
+                "children": [
+                  { "identifier": "email", "operator": "is_not_null", "value": "", "level": 2 },
+                  { "identifier": "tags", "operator": "contains", "value": "vip", "level": 2 }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "ruleGroup": {
+        "combinator": "and",
+        "rules": [
+          { "field": "age", "operator": ">=", "value": 18 },
+          {
+            "combinator": "or",
+            "rules": [
+              { "field": "status", "operator": "=", "value": "active" },
+              {
+                "combinator": "and",
+                "rules": [
+                  { "field": "email", "operator": "is_not_null", "value": "" },
+                  { "field": "tags", "operator": "contains", "value": "vip" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "sql": "SELECT * FROM users WHERE age >= $1 AND (status = $2 OR (email IS NOT NULL AND tags LIKE $3 ESCAPE '\\'))",
+        "params": [18, "active", "%vip%"],
+        "es": {
+          "bool": {
+            "must": [
+              { "range": { "age": { "gte": 18 } } },
+              {
+                "bool": {
+                  "should": [
+                    { "term": { "status": "active" } },
+                    {
+                      "bool": {
+                        "must": [
+                          { "exists": { "field": "email" } },
+                          { "match": { "tags": "vip" } }
+                        ]
+                      }
+                    }
+                  ],
+                  "minimum_should_match": 1
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "in-array-select",
+      "description": "select 字段 in：前端逗号字符串拆分为数组",
+      "builderOutput": {
+        "levelOperators": [{ "identifier": "AND", "level": 0 }],
+        "rules": [
+          { "identifier": "status", "operator": "in", "value": "active,inactive,banned", "level": 0 }
+        ]
+      },
+      "ruleGroup": {
+        "combinator": "and",
+        "rules": [
+          { "field": "status", "operator": "in", "value": ["active", "inactive", "banned"] }
+        ]
+      },
+      "expect": {
+        "sql": "SELECT * FROM users WHERE status IN ($1, $2, $3)",
+        "params": ["active", "inactive", "banned"],
+        "es": {
+          "bool": {
+            "must": [
+              { "terms": { "status": ["active", "inactive", "banned"] } }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "between-numbers",
+      "description": "数字 between：前端拆分字符串，后端纠正为数字",
+      "builderOutput": {
+        "levelOperators": [{ "identifier": "AND", "level": 0 }],
+        "rules": [
+          { "identifier": "age", "operator": "between", "value": "18,30", "level": 0 }
+        ]
+      },
+      "ruleGroup": {
+        "combinator": "and",
+        "rules": [
+          { "field": "age", "operator": "between", "value": ["18", "30"] }
+        ]
+      },
+      "expect": {
+        "sql": "SELECT * FROM users WHERE age BETWEEN $1 AND $2",
+        "params": [18, 30],
+        "es": {
+          "bool": {
+            "must": [
+              { "range": { "age": { "gte": 18, "lte": 30 } } }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "null-check",
+      "description": "is_null 无值操作符：不产生参数",
+      "builderOutput": {
+        "levelOperators": [{ "identifier": "AND", "level": 0 }],
+        "rules": [
+          { "identifier": "email", "operator": "is_null", "value": "", "level": 0 }
+        ]
+      },
+      "ruleGroup": {
+        "combinator": "and",
+        "rules": [
+          { "field": "email", "operator": "is_null", "value": "" }
+        ]
+      },
+      "expect": {
+        "sql": "SELECT * FROM users WHERE email IS NULL",
+        "params": [],
+        "es": {
+          "bool": {
+            "must": [
+              { "bool": { "must_not": [{ "exists": { "field": "email" } }] } }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "not-predicates",
+      "description": "否定谓词组合：select !=、text NOT LIKE、number NOT IN（数组直通）",
+      "builderOutput": {
+        "levelOperators": [{ "identifier": "AND", "level": 0 }],
+        "rules": [
+          { "identifier": "status", "operator": "neq", "value": "banned", "level": 0 },
+          { "identifier": "tags", "operator": "not_contains", "value": "temp", "level": 0 },
+          { "identifier": "level", "operator": "not_in", "value": [1, 5], "level": 0 }
+        ]
+      },
+      "ruleGroup": {
+        "combinator": "and",
+        "rules": [
+          { "field": "status", "operator": "!=", "value": "banned" },
+          { "field": "tags", "operator": "not_contains", "value": "temp" },
+          { "field": "level", "operator": "not_in", "value": [1, 5] }
+        ]
+      },
+      "expect": {
+        "sql": "SELECT * FROM users WHERE status != $1 AND tags NOT LIKE $2 ESCAPE '\\' AND level NOT IN ($3, $4)",
+        "params": ["banned", "%temp%", 1, 5],
+        "es": {
+          "bool": {
+            "must": [
+              { "bool": { "must_not": [{ "term": { "status": "banned" } }] } },
+              { "bool": { "must_not": [{ "match": { "tags": "temp" } }] } },
+              { "bool": { "must_not": [{ "terms": { "level": [1, 5] } }] } }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "like-edges",
+      "description": "starts_with / ends_with 通配边界",
+      "builderOutput": {
+        "levelOperators": [{ "identifier": "AND", "level": 0 }],
+        "rules": [
+          { "identifier": "username", "operator": "starts_with", "value": "admin", "level": 0 },
+          { "identifier": "email", "operator": "ends_with", "value": "@test.com", "level": 0 }
+        ]
+      },
+      "ruleGroup": {
+        "combinator": "and",
+        "rules": [
+          { "field": "username", "operator": "starts_with", "value": "admin" },
+          { "field": "email", "operator": "ends_with", "value": "@test.com" }
+        ]
+      },
+      "expect": {
+        "sql": "SELECT * FROM users WHERE username LIKE $1 ESCAPE '\\' AND email LIKE $2 ESCAPE '\\'",
+        "params": ["admin%", "%@test.com"],
+        "es": {
+          "bool": {
+            "must": [
+              { "wildcard": { "username": { "value": "admin*" } } },
+              { "wildcard": { "email": { "value": "*@test.com" } } }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "injection-inputs",
+      "description": "注入输入：SQL 注入字符串与 LIKE 通配符 % 必须全部参数化/转义",
+      "builderOutput": {
+        "levelOperators": [{ "identifier": "AND", "level": 0 }],
+        "rules": [
+          { "identifier": "username", "operator": "eq", "value": "'; DROP TABLE users; --", "level": 0 },
+          { "identifier": "username", "operator": "contains", "value": "100%", "level": 0 }
+        ]
+      },
+      "ruleGroup": {
+        "combinator": "and",
+        "rules": [
+          { "field": "username", "operator": "=", "value": "'; DROP TABLE users; --" },
+          { "field": "username", "operator": "contains", "value": "100%" }
+        ]
+      },
+      "expect": {
+        "sql": "SELECT * FROM users WHERE username = $1 AND username LIKE $2 ESCAPE '\\'",
+        "params": ["'; DROP TABLE users; --", "%100\\%%"],
+        "es": {
+          "bool": {
+            "must": [
+              { "term": { "username": "'; DROP TABLE users; --" } },
+              { "match": { "username": "100%" } }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "date-between",
+      "description": "日期 between：字符串日期原样保留",
+      "builderOutput": {
+        "levelOperators": [{ "identifier": "AND", "level": 0 }],
+        "rules": [
+          { "identifier": "created_at", "operator": "between", "value": "2024-01-01,2024-12-31", "level": 0 }
+        ]
+      },
+      "ruleGroup": {
+        "combinator": "and",
+        "rules": [
+          { "field": "created_at", "operator": "between", "value": ["2024-01-01", "2024-12-31"] }
+        ]
+      },
+      "expect": {
+        "sql": "SELECT * FROM users WHERE created_at BETWEEN $1 AND $2",
+        "params": ["2024-01-01", "2024-12-31"],
+        "es": {
+          "bool": {
+            "must": [
+              { "range": { "created_at": { "gte": "2024-01-01", "lte": "2024-12-31" } } }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "number-in-array",
+      "description": "数字 in：数组值前端直通，后端保持数字类型",
+      "builderOutput": {
+        "levelOperators": [{ "identifier": "AND", "level": 0 }],
+        "rules": [
+          { "identifier": "level", "operator": "in", "value": [1, 2, 3], "level": 0 }
+        ]
+      },
+      "ruleGroup": {
+        "combinator": "and",
+        "rules": [
+          { "field": "level", "operator": "in", "value": [1, 2, 3] }
+        ]
+      },
+      "expect": {
+        "sql": "SELECT * FROM users WHERE level IN ($1, $2, $3)",
+        "params": [1, 2, 3],
+        "es": {
+          "bool": {
+            "must": [
+              { "terms": { "level": [1, 2, 3] } }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

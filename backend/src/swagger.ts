@@ -91,7 +91,19 @@ const options: swaggerJsdoc.Options = {
           type: 'object',
           properties: {
             success: { type: 'boolean', example: true },
-            sql: { type: 'string', example: "SELECT * FROM users WHERE username LIKE '%test%'" },
+            sql: {
+              type: 'string',
+              description: 'SQL 语句，所有用户值均以 $1, $2 ... 占位符出现，不拼接任何字面量值',
+              example: "SELECT * FROM users WHERE username LIKE $1 ESCAPE '\\' AND age > $2",
+            },
+            params: {
+              type: 'array',
+              description: '与占位符顺序一一对应的绑定参数（顺序确定，可直接用于参数化查询）',
+              items: {
+                oneOf: [{ type: 'string' }, { type: 'number' }],
+              },
+              example: ['%test%', 18],
+            },
           },
         },
         ESResponse: {
@@ -114,6 +126,7 @@ const options: swaggerJsdoc.Options = {
                 code: { type: 'integer', example: 2001 },
                 message: { type: 'string', example: '查询结构无效' },
                 details: { type: 'string', example: '详细错误信息' },
+                path: { type: 'string', example: '$.rules[0].field', description: '出错节点路径（如适用）' },
               },
             },
           },
