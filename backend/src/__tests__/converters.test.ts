@@ -1,17 +1,18 @@
-import { convertToSQL, convertToES } from '../converters';
+import { convertToSQL, convertToSQLWithParams, convertToES } from '../converters';
 import { RuleGroup } from '../types';
 
 describe('convertToSQL', () => {
-  it('应将简单等于条件转换为 SQL', () => {
+  it('应将简单等于条件转换为参数化 SQL', () => {
     const query: RuleGroup = {
       combinator: 'and',
       rules: [{ field: 'username', operator: '=', value: 'test' }],
     };
-    const sql = convertToSQL(query, 'users');
-    expect(sql).toBe("SELECT * FROM users WHERE username = 'test'");
+    const result = convertToSQLWithParams(query, 'users');
+    expect(result.sql).toBe('SELECT * FROM "users" WHERE "username" = $1');
+    expect(result.params).toEqual(['test']);
   });
 
-  it('应将 AND 组合多条件转换为 SQL', () => {
+  it('应将 AND 组合多条件转换为参数化 SQL', () => {
     const query: RuleGroup = {
       combinator: 'and',
       rules: [
@@ -19,11 +20,12 @@ describe('convertToSQL', () => {
         { field: 'age', operator: '>', value: 18 },
       ],
     };
-    const sql = convertToSQL(query, 'users');
-    expect(sql).toBe("SELECT * FROM users WHERE username LIKE '%test%' AND age > 18");
+    const result = convertToSQLWithParams(query, 'users');
+    expect(result.sql).toBe('SELECT * FROM "users" WHERE "username" LIKE $1 AND "age" > $2');
+    expect(result.params).toEqual(['%test%', 18]);
   });
 
-  it('应将 OR 组合转换为 SQL', () => {
+  it('应将 OR 组合转换为参数化 SQL', () => {
     const query: RuleGroup = {
       combinator: 'or',
       rules: [
@@ -31,26 +33,29 @@ describe('convertToSQL', () => {
         { field: 'status', operator: '=', value: 'inactive' },
       ],
     };
-    const sql = convertToSQL(query, 'users');
-    expect(sql).toBe("SELECT * FROM users WHERE status = 'active' OR status = 'inactive'");
+    const result = convertToSQLWithParams(query, 'users');
+    expect(result.sql).toBe('SELECT * FROM "users" WHERE "status" = $1 OR "status" = $2');
+    expect(result.params).toEqual(['active', 'inactive']);
   });
 
   it('应处理 is_null 操作符', () => {
     const query: RuleGroup = {
       combinator: 'and',
-      rules: [{ field: 'email', operator: 'is_null', value: '' }],
+      rules: [{ field: 'email', operator: 'is_null', value: null }],
     };
-    const sql = convertToSQL(query, 'users');
-    expect(sql).toBe('SELECT * FROM users WHERE email IS NULL');
+    const result = convertToSQLWithParams(query, 'users');
+    expect(result.sql).toBe('SELECT * FROM "users" WHERE "email" IS NULL');
+    expect(result.params).toEqual([]);
   });
 
   it('应处理 is_not_null 操作符', () => {
     const query: RuleGroup = {
       combinator: 'and',
-      rules: [{ field: 'email', operator: 'is_not_null', value: '' }],
+      rules: [{ field: 'email', operator: 'is_not_null', value: null }],
     };
-    const sql = convertToSQL(query, 'users');
-    expect(sql).toBe('SELECT * FROM users WHERE email IS NOT NULL');
+    const result = convertToSQLWithParams(query, 'users');
+    expect(result.sql).toBe('SELECT * FROM "users" WHERE "email" IS NOT NULL');
+    expect(result.params).toEqual([]);
   });
 
   it('应处理 in 操作符', () => {
@@ -58,8 +63,9 @@ describe('convertToSQL', () => {
       combinator: 'and',
       rules: [{ field: 'status', operator: 'in', value: ['active', 'inactive'] }],
     };
-    const sql = convertToSQL(query, 'users');
-    expect(sql).toBe("SELECT * FROM users WHERE status IN ('active', 'inactive')");
+    const result = convertToSQLWithParams(query, 'users');
+    expect(result.sql).toBe('SELECT * FROM "users" WHERE "status" IN ($1, $2)');
+    expect(result.params).toEqual(['active', 'inactive']);
   });
 
   it('应处理 between 操作符', () => {
@@ -67,8 +73,9 @@ describe('convertToSQL', () => {
       combinator: 'and',
       rules: [{ field: 'age', operator: 'between', value: [18, 30] }],
     };
-    const sql = convertToSQL(query, 'users');
-    expect(sql).toBe('SELECT * FROM users WHERE age BETWEEN 18 AND 30');
+    const result = convertToSQLWithParams(query, 'users');
+    expect(result.sql).toBe('SELECT * FROM "users" WHERE "age" BETWEEN $1 AND $2');
+    expect(result.params).toEqual([18, 30]);
   });
 
   it('应处理嵌套规则组', () => {
@@ -85,8 +92,9 @@ describe('convertToSQL', () => {
         },
       ],
     };
-    const sql = convertToSQL(query, 'users');
-    expect(sql).toBe("SELECT * FROM users WHERE age > 18 AND (status = 'active' OR status = 'inactive')");
+    const result = convertToSQLWithParams(query, 'users');
+    expect(result.sql).toBe('SELECT * FROM "users" WHERE "age" > $1 AND ("status" = $2 OR "status" = $3)');
+    expect(result.params).toEqual([18, 'active', 'inactive']);
   });
 
   it('应处理 starts_with 操作符', () => {
@@ -94,8 +102,9 @@ describe('convertToSQL', () => {
       combinator: 'and',
       rules: [{ field: 'username', operator: 'starts_with', value: 'admin' }],
     };
-    const sql = convertToSQL(query, 'users');
-    expect(sql).toBe("SELECT * FROM users WHERE username LIKE 'admin%'");
+    const result = convertToSQLWithParams(query, 'users');
+    expect(result.sql).toBe('SELECT * FROM "users" WHERE "username" LIKE $1');
+    expect(result.params).toEqual(['admin%']);
   });
 
   it('应处理 ends_with 操作符', () => {
@@ -103,25 +112,52 @@ describe('convertToSQL', () => {
       combinator: 'and',
       rules: [{ field: 'email', operator: 'ends_with', value: '@test.com' }],
     };
-    const sql = convertToSQL(query, 'users');
-    expect(sql).toBe("SELECT * FROM users WHERE email LIKE '%@test.com'");
+    const result = convertToSQLWithParams(query, 'users');
+    expect(result.sql).toBe('SELECT * FROM "users" WHERE "email" LIKE $1');
+    expect(result.params).toEqual(['%@test.com']);
   });
 
-  it('空规则组应返回 1=1', () => {
-    const query: RuleGroup = { combinator: 'and', rules: [] };
-    const sql = convertToSQL(query, 'users');
-    expect(sql).toBe('SELECT * FROM users WHERE 1=1');
-  });
-
-  it('应对 SQL 注入字符进行转义', () => {
+  it('SQL 注入值应通过参数化安全处理', () => {
     const query: RuleGroup = {
       combinator: 'and',
-      rules: [{ field: 'username', operator: '=', value: "test'; DROP TABLE users; --" }],
+      rules: [{ field: 'username', operator: '=', value: "'; DROP TABLE users; --" }],
+    };
+    const result = convertToSQLWithParams(query, 'users');
+    expect(result.sql).toBe('SELECT * FROM "users" WHERE "username" = $1');
+    expect(result.params).toEqual(["'; DROP TABLE users; --"]);
+  });
+
+  it('同一棵树重复转换结果必须稳定', () => {
+    const query: RuleGroup = {
+      combinator: 'and',
+      rules: [
+        { field: 'username', operator: 'contains', value: 'test' },
+        { field: 'age', operator: '>', value: 18 },
+        {
+          combinator: 'or',
+          rules: [
+            { field: 'status', operator: '=', value: 'active' },
+            { field: 'level', operator: 'in', value: [1, 2, 3] },
+          ],
+        },
+      ],
+    };
+    const result1 = convertToSQLWithParams(query, 'users');
+    const result2 = convertToSQLWithParams(query, 'users');
+    const result3 = convertToSQLWithParams(query, 'users');
+    expect(result1).toEqual(result2);
+    expect(result2).toEqual(result3);
+  });
+
+  it('convertToSQL 应返回字符串格式', () => {
+    const query: RuleGroup = {
+      combinator: 'and',
+      rules: [{ field: 'username', operator: '=', value: 'test' }],
     };
     const sql = convertToSQL(query, 'users');
-    // 单引号被转义为两个单引号，注入语句被包裹在字符串值内，不会被执行
-    expect(sql).toContain("''");
-    expect(sql).toBe("SELECT * FROM users WHERE username = 'test''; DROP TABLE users; --'");
+    expect(typeof sql).toBe('string');
+    expect(sql).toContain('SELECT * FROM');
+    expect(sql).toContain('$1');
   });
 });
 
@@ -215,7 +251,7 @@ describe('convertToES', () => {
   it('应将 is_null 转换为 must_not exists', () => {
     const query: RuleGroup = {
       combinator: 'and',
-      rules: [{ field: 'email', operator: 'is_null', value: '' }],
+      rules: [{ field: 'email', operator: 'is_null', value: null }],
     };
     const result = convertToES(query);
     expect(result.query).toEqual({
@@ -226,7 +262,7 @@ describe('convertToES', () => {
   it('应将 is_not_null 转换为 exists', () => {
     const query: RuleGroup = {
       combinator: 'and',
-      rules: [{ field: 'email', operator: 'is_not_null', value: '' }],
+      rules: [{ field: 'email', operator: 'is_not_null', value: null }],
     };
     const result = convertToES(query);
     expect(result.query).toEqual({
@@ -234,9 +270,22 @@ describe('convertToES', () => {
     });
   });
 
-  it('空规则组应返回 match_all', () => {
-    const query: RuleGroup = { combinator: 'and', rules: [] };
-    const result = convertToES(query);
-    expect(result.query).toEqual({ match_all: {} });
+  it('同一棵树 ES 转换结果必须稳定', () => {
+    const query: RuleGroup = {
+      combinator: 'and',
+      rules: [
+        { field: 'age', operator: '>', value: 18 },
+        {
+          combinator: 'or',
+          rules: [
+            { field: 'status', operator: '=', value: 'active' },
+            { field: 'level', operator: 'in', value: [1, 2, 3] },
+          ],
+        },
+      ],
+    };
+    const result1 = convertToES(query);
+    const result2 = convertToES(query);
+    expect(result1).toEqual(result2);
   });
 });

@@ -1,66 +1,54 @@
-import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { createFieldConfigStore } from './query-engine/config-store';
 import { logger } from './logger';
+import { FieldConfig, OperatorConfig } from './query-engine/types';
 
-export interface FieldOption {
-  value: string;
-  label: string;
-}
+type StoreType = ReturnType<typeof createFieldConfigStore>;
 
-export interface FieldConfig {
-  name: string;
-  label: string;
-  type: string;
-  options?: FieldOption[];
-}
+let store: StoreType | null = null;
 
-export interface OperatorConfig {
-  name: string;
-  label: string;
-  types: string[];
-}
-
-interface FieldsConfigData {
-  fields: FieldConfig[];
-  operators: OperatorConfig[];
-}
-
-let cachedConfig: FieldsConfigData | null = null;
-
-/**
- * 从配置文件加载字段和操作符配置
- * 支持通过 FIELDS_CONFIG_PATH 环境变量指定自定义配置文件路径
- */
-export function loadFieldsConfig(): FieldsConfigData {
-  if (cachedConfig) return cachedConfig;
-
-  const configPath = process.env.FIELDS_CONFIG_PATH
-    || resolve(process.cwd(), 'fields-config.json');
-
-  try {
-    const raw = readFileSync(configPath, 'utf-8');
-    cachedConfig = JSON.parse(raw) as FieldsConfigData;
-    logger.info('Fields config loaded', { path: configPath, fieldsCount: cachedConfig.fields.length, operatorsCount: cachedConfig.operators.length });
-    return cachedConfig;
-  } catch (err) {
-    logger.error('Failed to load fields config, using empty defaults', { path: configPath, error: String(err) });
-    cachedConfig = { fields: [], operators: [] };
-    return cachedConfig;
+function getStore(): StoreType {
+  if (!store) {
+    const configPath = process.env.FIELDS_CONFIG_PATH
+      || resolve(process.cwd(), 'fields-config.json');
+    store = createFieldConfigStore(configPath, logger);
   }
+  return store;
+}
+
+export type { FieldOption, FieldConfig, OperatorConfig } from './query-engine/types';
+
+export function loadFieldsConfig() {
+  return getStore().getConfig();
 }
 
 export function getFields(): FieldConfig[] {
-  return loadFieldsConfig().fields;
+  return getStore().getFields();
 }
 
 export function getOperators(): OperatorConfig[] {
-  return loadFieldsConfig().operators;
+  return getStore().getOperators();
 }
 
 export function getValidFieldNames(): string[] {
-  return getFields().map(f => f.name);
+  return getStore().getValidFieldNames();
 }
 
 export function getValidOperatorNames(): string[] {
-  return getOperators().map(o => o.name);
+  return getStore().getValidOperatorNames();
+}
+
+export function reloadFieldsConfig(): void {
+  getStore().reload();
+}
+
+export function getFieldConfigStore(): StoreType {
+  return getStore();
+}
+
+export function closeFieldsConfig(): void {
+  if (store) {
+    store.close();
+    store = null;
+  }
 }
