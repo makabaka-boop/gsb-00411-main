@@ -1,0 +1,414 @@
+/* ==========================================================
+   Query Builder 组件样式覆盖 - 浅色主题
+   核心策略：所有层级 overflow 可见，规则行 flex-wrap 自适应
+   ========================================================== */
+
+/* ===== 全局字体 ===== */
+.builder-container .qb-container,
+.builder-container .qb-container * {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif !important;
+  color: var(--text-primary) !important;
+  box-sizing: border-box !important;
+}
+
+/* ===== 主容器 - 不限制 overflow ===== */
+.builder-container .qb-container {
+  background: var(--bg-card) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 12px !important;
+  padding: 16px !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+/* ===== 规则列表容器 ===== */
+.builder-container .qb-rules-container {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  margin-bottom: 14px !important;
+  width: 100% !important;
+}
+
+/* ===== 规则行 - flex-wrap 允许换行 ===== */
+.builder-container .qb-rule {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 12px !important;
+  background: var(--bg-page) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 10px !important;
+  padding: 10px 14px !important;
+  margin: 0 !important;
+  transition: all 0.15s ease !important;
+  box-shadow: var(--shadow-sm) !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow: visible !important;
+  position: relative !important;
+}
+
+.builder-container .qb-rule:hover {
+  border-color: var(--blue-border) !important;
+  background: #fafbfc !important;
+  box-shadow: var(--shadow) !important;
+}
+
+/* ===== 拖拽手柄 - 隐藏 ===== */
+.builder-container .qb-rule-handle {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+/* ===== 规则名称标签 ===== */
+.builder-container .qb-rule-name {
+  background: var(--blue-light) !important;
+  border: 1px solid var(--blue-border) !important;
+  border-radius: 6px !important;
+  padding: 6px 12px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: #1d4ed8 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  position: relative !important;
+  z-index: 1 !important;
+  min-width: fit-content !important;
+}
+
+/* 隐藏图标，避免空占位 */
+.builder-container .qb-rule-name .qb-icon {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* ===== 操作符选择区域（组合器 AND/OR + 操作符 等于/大于等） ===== */
+.builder-container .qb-rule-operator {
+  position: static !important;
+  left: auto !important;
+  top: auto !important;
+  width: auto !important;
+  flex-shrink: 0 !important;
+  z-index: auto !important;
+  margin-right: 2px !important;
+}
+
+/* 确保所有层级的 qb-rule-operator 都不用绝对定位 */
+.builder-container .qb-item__group .qb-rule-operator,
+.builder-container .qb-item__group > .qb-rule .qb-rule-operator,
+.builder-container .qb-item__group .qb-item__group .qb-rule-operator {
+  position: static !important;
+  left: auto !important;
+  top: auto !important;
+  width: auto !important;
+  flex-shrink: 0 !important;
+  margin-right: 2px !important;
+}
+
+.builder-container .qb-rule-operator select {
+  width: auto !important;
+  min-width: 50px !important;
+  padding-right: 24px !important;
+  padding-left: 8px !important;
+}
+
+/* ===== 规则值输入区域 - 可收缩 ===== */
+.builder-container .qb-rule-container {
+  flex: 1 1 100px !important;
+  min-width: 0 !important;
+}
+
+/* ===== 下拉框 ===== */
+.builder-container .qb-container select,
+.builder-container .qb-select {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  background-color: var(--bg-input) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 8px center !important;
+  background-size: 14px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 6px !important;
+  color: var(--text-primary) !important;
+  padding: 7px 28px 7px 10px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+  max-width: 100% !important;
+}
+
+.builder-container .qb-container select:hover { border-color: #cbd5e1 !important; }
+.builder-container .qb-container select:focus {
+  outline: none !important;
+  border-color: var(--blue) !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15) !important;
+}
+
+/* ===== 输入框 ===== */
+.builder-container .qb-container input,
+.builder-container .qb-input {
+  background: var(--bg-input) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 6px !important;
+  color: var(--text-primary) !important;
+  padding: 7px 10px !important;
+  font-size: 13px !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  transition: all 0.15s ease !important;
+}
+
+.builder-container .qb-container input:hover { border-color: #cbd5e1 !important; }
+.builder-container .qb-container input:focus {
+  outline: none !important;
+  border-color: var(--blue) !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15) !important;
+}
+.builder-container .qb-container input::placeholder { color: var(--text-placeholder) !important; }
+
+/* ===== 按钮通用 ===== */
+.builder-container .qb-container button,
+.builder-container .qb-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  padding: 7px 12px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  background: var(--bg-card) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 6px !important;
+  color: var(--text-secondary) !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+  white-space: nowrap !important;
+}
+
+.builder-container .qb-container button:hover {
+  background: var(--bg-elevated) !important;
+  border-color: #cbd5e1 !important;
+  color: var(--text-primary) !important;
+}
+
+/* ===== 操作按钮区域 ===== */
+.builder-container .qb-actions {
+  margin-left: 0 !important;
+  margin-top: 12px !important;
+  padding-top: 12px !important;
+  border-top: 1px solid var(--border-light) !important;
+  display: flex !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+}
+
+.builder-container .qb-actions__add-rule { gap: 8px !important; }
+.builder-container .qb-actions__add-rule-rule,
+.builder-container .qb-actions__add-rule-group { width: auto !important; }
+.builder-container .qb-actions__add-rule-rule select { width: auto !important; min-width: 100px !important; }
+
+/* 添加规则按钮 - 绿色 */
+.builder-container .qb-actions button {
+  background: var(--green-light) !important;
+  border: 1px solid var(--green-border) !important;
+  color: #16a34a !important;
+}
+.builder-container .qb-actions button:hover {
+  background: #dcfce7 !important;
+  border-color: #86efac !important;
+  color: #15803d !important;
+}
+
+/* ===== 删除按钮 ===== */
+.builder-container .qb-rule-actions {
+  margin-left: auto !important;
+  flex-shrink: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+}
+
+.builder-container .qb-rule-actions button,
+.builder-container .qb-rule-actions--delete {
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  padding: 0 !important;
+  background: var(--red-light) !important;
+  border: 1px solid var(--red-border) !important;
+  border-radius: 6px !important;
+  color: var(--red) !important;
+  opacity: 1 !important;
+  font-size: 0 !important;
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+}
+
+.builder-container .qb-rule-actions button::after,
+.builder-container .qb-rule-actions--delete::after {
+  content: '✕' !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  color: var(--red) !important;
+  line-height: 1 !important;
+  position: absolute !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+}
+
+.builder-container .qb-rule-actions button:hover {
+  background: #fee2e2 !important;
+  border-color: #f87171 !important;
+}
+
+/* ===== 嵌套组 ===== */
+.builder-container .qb-item__group {
+  background: var(--purple-light) !important;
+  border: 1px dashed var(--purple-border) !important;
+  border-radius: 10px !important;
+  margin-left: 0 !important;
+  margin-top: 10px !important;
+  padding: 14px 16px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow: visible !important;
+}
+
+.builder-container .qb-item__group:hover {
+  border-color: #a78bfa !important;
+}
+
+/* 嵌套组内规则行：重置原始组件的 margin-left */
+.builder-container .qb-item__group > .qb-rule {
+  margin-left: 0 !important;
+  margin-bottom: 8px !important;
+  width: 100% !important;
+}
+
+/* 关键修复：嵌套组内操作符（AND/OR）重置绝对定位为正常流 */
+.builder-container .qb-item__group > .qb-rule .qb-rule-operator {
+  position: static !important;
+  left: auto !important;
+  top: auto !important;
+  width: auto !important;
+  flex-shrink: 0 !important;
+  z-index: auto !important;
+}
+
+/* 嵌套组内拖拽手柄也隐藏 */
+.builder-container .qb-item__group > .qb-rule .qb-rule-handle {
+  display: none !important;
+  visibility: hidden !important;
+  width: 0 !important;
+  height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  pointer-events: none !important;
+}
+
+/* ===== 移动端 ===== */
+@media (max-width: 768px) {
+  .builder-container .qb-container {
+    padding: 10px !important;
+  }
+
+  .builder-container .qb-rule {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    padding: 8px 10px !important;
+  }
+
+  /* 字段名和操作符各占一行 */
+  .builder-container .qb-rule-name {
+    flex: 0 0 auto !important;
+    max-width: calc(100% - 42px) !important;
+    font-size: 12px !important;
+    padding: 5px 8px !important;
+  }
+
+  .builder-container .qb-rule-operator {
+    width: auto !important;
+  }
+
+  .builder-container .qb-rule-operator select {
+    min-width: 60px !important;
+    font-size: 12px !important;
+    padding: 6px 24px 6px 8px !important;
+  }
+
+  /* 输入框占满剩余宽度 */
+  .builder-container .qb-rule-container {
+    flex: 1 1 80px !important;
+    min-width: 0 !important;
+  }
+
+  .builder-container .qb-container input {
+    font-size: 12px !important;
+    padding: 6px 8px !important;
+  }
+
+  .builder-container .qb-container select {
+    font-size: 12px !important;
+    padding: 6px 24px 6px 8px !important;
+  }
+
+  .builder-container .qb-rule-actions button {
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+  }
+
+  .builder-container .qb-item__group {
+    padding: 8px !important;
+    margin-top: 8px !important;
+  }
+
+  .builder-container .qb-actions {
+    gap: 6px !important;
+    margin-top: 10px !important;
+    padding-top: 10px !important;
+  }
+
+  .builder-container .qb-actions button {
+    padding: 6px 10px !important;
+    font-size: 12px !important;
+  }
+}
+
+/* ===== 超小屏 ===== */
+@media (max-width: 480px) {
+  .builder-container .qb-rule {
+    padding: 6px 8px !important;
+    gap: 4px !important;
+  }
+
+  .builder-container .qb-rule-name {
+    font-size: 11px !important;
+    padding: 4px 6px !important;
+  }
+
+  .builder-container .qb-rule-container {
+    flex-basis: 60px !important;
+  }
+
+  .builder-container .qb-container input,
+  .builder-container .qb-container select {
+    font-size: 11px !important;
+  }
+}
