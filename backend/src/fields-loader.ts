@@ -1,66 +1,44 @@
-import { readFileSync } from 'fs';
-import { resolve } from 'path';
-import { logger } from './logger';
+// 兼容门面：字段配置的加载/热更新/查询统一由 query/fields-store 提供。
+// 保留历史导出名，HTTP 层与既有调用方式不变。
+import {
+  FieldConfig,
+  FieldConfigStore,
+  OperatorConfig,
+  getFieldConfigStore,
+} from './query/fields-store';
 
-export interface FieldOption {
-  value: string;
-  label: string;
+export type { FieldOption, FieldConfig, OperatorConfig, FieldsConfig, ConfigSnapshot } from './query/fields-store';
+
+function store(): FieldConfigStore {
+  return getFieldConfigStore();
 }
 
-export interface FieldConfig {
-  name: string;
-  label: string;
-  type: string;
-  options?: FieldOption[];
+// 首次加载字段配置（已加载则返回当前快照）
+export function loadFieldsConfig(): {
+  fields: readonly FieldConfig[];
+  operators: readonly OperatorConfig[];
+} {
+  const snapshot = store().getSnapshot();
+  return { fields: snapshot.fields, operators: snapshot.operators };
 }
 
-export interface OperatorConfig {
-  name: string;
-  label: string;
-  types: string[];
+// 热更新：重新读取配置文件，失败时保留上一份有效配置
+export function reloadFieldsConfig(): { ok: true; version: number } | { ok: false; error: string } {
+  return store().reload();
 }
 
-interface FieldsConfigData {
-  fields: FieldConfig[];
-  operators: OperatorConfig[];
+export function getFields(): readonly FieldConfig[] {
+  return store().getFields();
 }
 
-let cachedConfig: FieldsConfigData | null = null;
-
-/**
- * 从配置文件加载字段和操作符配置
- * 支持通过 FIELDS_CONFIG_PATH 环境变量指定自定义配置文件路径
- */
-export function loadFieldsConfig(): FieldsConfigData {
-  if (cachedConfig) return cachedConfig;
-
-  const configPath = process.env.FIELDS_CONFIG_PATH
-    || resolve(process.cwd(), 'fields-config.json');
-
-  try {
-    const raw = readFileSync(configPath, 'utf-8');
-    cachedConfig = JSON.parse(raw) as FieldsConfigData;
-    logger.info('Fields config loaded', { path: configPath, fieldsCount: cachedConfig.fields.length, operatorsCount: cachedConfig.operators.length });
-    return cachedConfig;
-  } catch (err) {
-    logger.error('Failed to load fields config, using empty defaults', { path: configPath, error: String(err) });
-    cachedConfig = { fields: [], operators: [] };
-    return cachedConfig;
-  }
-}
-
-export function getFields(): FieldConfig[] {
-  return loadFieldsConfig().fields;
-}
-
-export function getOperators(): OperatorConfig[] {
-  return loadFieldsConfig().operators;
+export function getOperators(): readonly OperatorConfig[] {
+  return store().getOperators();
 }
 
 export function getValidFieldNames(): string[] {
-  return getFields().map(f => f.name);
+  return store().getFields().map((f) => f.name);
 }
 
 export function getValidOperatorNames(): string[] {
-  return getOperators().map(o => o.name);
+  return store().getOperators().map((o) => o.name);
 }

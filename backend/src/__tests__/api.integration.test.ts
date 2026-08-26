@@ -36,7 +36,7 @@ describe('API 集成测试', () => {
   });
 
   describe('POST /api/convert/sql', () => {
-    it('应将有效查询转换为 SQL', async () => {
+    it('应将有效查询转换为占位符 SQL 与有序参数', async () => {
       const res = await request(app)
         .post('/api/convert/sql')
         .send({
@@ -49,11 +49,13 @@ describe('API 集成测试', () => {
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.sql).toContain('SELECT * FROM');
-      expect(res.body.sql).toContain('username');
-      expect(res.body.sql).toContain('age');
+      expect(res.body.sql).toContain('$1');
+      expect(res.body.sql).toContain('$2');
+      expect(res.body.sql).not.toContain('test');
+      expect(res.body.params).toEqual(['%test%', 18]);
     });
 
-    it('应拒绝无效字段名', async () => {
+    it('应拒绝无效字段名并指出节点路径', async () => {
       const res = await request(app)
         .post('/api/convert/sql')
         .send({
@@ -63,6 +65,7 @@ describe('API 集成测试', () => {
       expect(res.status).toBe(400);
       expect(res.body.success).toBe(false);
       expect(res.body.error.code).toBe(2004);
+      expect(res.body.error.path).toBe('$.rules[0].field');
     });
 
     it('应拒绝无效操作符', async () => {
@@ -75,6 +78,7 @@ describe('API 集成测试', () => {
       expect(res.status).toBe(400);
       expect(res.body.success).toBe(false);
       expect(res.body.error.code).toBe(2003);
+      expect(res.body.error.path).toBe('$.rules[0].operator');
     });
 
     it('应拒绝无效组合器', async () => {
@@ -90,14 +94,33 @@ describe('API 集成测试', () => {
     });
 
     it('应拒绝空请求体', async () => {
-      const res = await request(app)
-        .post('/api/convert/sql')
-        .send({});
+      const res = await request(app).post('/api/convert/sql').send({});
       expect(res.status).toBe(400);
       expect(res.body.success).toBe(false);
+      expect(res.body.error).toHaveProperty('code');
     });
 
-    it('应处理嵌套规则组', async () => {
+    it('应拒绝空条件组', async () => {
+      const res = await request(app)
+        .post('/api/convert/sql')
+        .send({ combinator: 'and', rules: [] });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe(2008);
+      expect(res.body.error.path).toBe('$');
+    });
+
+    it('应拒绝非有限数值', async () => {
+      const res = await request(app)
+        .post('/api/convert/sql')
+        .send({
+          combinator: 'and',
+          rules: [{ field: 'age', operator: '>', value: 1e999 }],
+        });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe(2005);
+    });
+
+    it('应处理嵌套规则组并保持参数顺序', async () => {
       const res = await request(app)
         .post('/api/convert/sql')
         .send({
@@ -117,11 +140,27 @@ describe('API 集成测试', () => {
       expect(res.body.success).toBe(true);
       expect(res.body.sql).toContain('AND');
       expect(res.body.sql).toContain('OR');
+      expect(res.body.sql).toContain('(');
+      expect(res.body.params).toEqual([18, 'active', 'inactive']);
+    });
+
+    it('SQL 注入输入必须全部参数化', async () => {
+      const injection = "'; DROP TABLE users; --";
+      const res = await request(app)
+        .post('/api/convert/sql')
+        .send({
+          combinator: 'and',
+          rules: [{ field: 'username', operator: '=', value: injection }],
+        });
+      expect(res.status).toBe(200);
+      expect(res.body.sql).not.toContain('DROP');
+      expect(res.body.sql).not.toContain('--');
+      expect(res.body.params).toContain(injection);
     });
   });
 
   describe('POST /api/convert/es', () => {
-    it('应将有效查询转换为 ES DSL', async () => {
+    it('应将有效查询转换为 ES DSL（返回字段保持兼容）', async () => {
       const res = await request(app)
         .post('/api/convert/es')
         .send({
@@ -134,12 +173,29 @@ describe('API 集成测试', () => {
       expect(res.body.query.query).toHaveProperty('bool');
     });
 
-    it('应拒绝无效查询', async () => {
+    it('OR 组应包含 minimum_should_match', async () => {
+      const res = await request(app)
+        .post('/api/convert/es')
+        .send({
+          combinator: 'or',
+          rules: [
+            { field: 'status', operator: '=', value: 'active' },
+            { field: 'status', operator: '=', value: 'inactive' },
+          ],
+        });
+      expect(res.status).toBe(200);
+      expect(res.body.query.query.bool.minimum_should_match).toBe(1);
+      expect(res.body.query.query.bool.should).toHaveLength(2);
+    });
+
+    it('应拒绝无效查询并返回统一错误结构', async () => {
       const res = await request(app)
         .post('/api/convert/es')
         .send({ combinator: 'and', rules: [{ field: 'bad', operator: '=', value: 'x' }] });
       expect(res.status).toBe(400);
       expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe(2004);
+      expect(res.body.error.path).toBe('$.rules[0].field');
     });
   });
 

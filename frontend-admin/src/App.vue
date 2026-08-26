@@ -8,6 +8,7 @@ import ResultPanel from './components/ResultPanel.vue';
 const ERROR_CODE_MAP: Record<number, string> = {
   1000: '服务器内部错误',
   1001: '请求参数验证失败',
+  1003: '字段配置加载失败',
   2001: '查询结构无效',
   2002: '无效的组合器（需为 AND/OR）',
   2003: '无效的操作符',
@@ -16,6 +17,7 @@ const ERROR_CODE_MAP: Record<number, string> = {
   2006: '查询嵌套层级过深',
   2007: '单组规则数量过多',
   2008: '查询条件不能为空',
+  2009: '查询节点总数超限',
   3001: 'SQL 转换失败',
   3002: 'ES DSL 转换失败',
   4001: '请求频率超限，请稍后重试',
@@ -116,9 +118,10 @@ const currentQuery = ref<any>({
   rules: []
 });
 const sqlResult = ref('');
+const sqlParams = ref<Array<string | number>>([]);
 const esResult = ref<object | null>(null);
 const loading = ref(false);
-const errorInfo = ref<{ code?: number; message: string; detail?: string } | null>(null);
+const errorInfo = ref<{ code?: number; message: string; detail?: string; path?: string } | null>(null);
 
 onErrorCaptured((err) => {
   console.error('Query Builder Error:', err);
@@ -133,6 +136,7 @@ let debounceTimer: ReturnType<typeof setTimeout>;
 async function convertQuery() {
   if (!hasRules.value) {
     sqlResult.value = '';
+    sqlParams.value = [];
     esResult.value = null;
     errorInfo.value = null;
     return;
@@ -143,6 +147,7 @@ async function convertQuery() {
     const backendQuery = convertToBackendFormat(currentQuery.value);
     if (backendQuery.rules.length === 0) {
       sqlResult.value = '';
+      sqlParams.value = [];
       esResult.value = null;
       loading.value = false;
       return;
@@ -163,12 +168,14 @@ async function convertQuery() {
     const esData = await esRes.json();
     if (sqlData.success) {
       sqlResult.value = sqlData.sql;
+      sqlParams.value = Array.isArray(sqlData.params) ? sqlData.params : [];
     } else {
       const code = sqlData.error?.code;
       errorInfo.value = {
         code,
         message: ERROR_CODE_MAP[code] || sqlData.error?.message || '转换失败',
         detail: sqlData.error?.details,
+        path: sqlData.error?.path,
       };
     }
     if (esData.success) esResult.value = esData.query;
@@ -190,6 +197,7 @@ function resetQuery() {
     rules: []
   };
   sqlResult.value = '';
+  sqlParams.value = [];
   esResult.value = null;
   errorInfo.value = null;
 }
@@ -250,8 +258,9 @@ function resetQuery() {
             <span v-if="errorInfo.code" class="error-code">[{{ errorInfo.code }}]</span>
             {{ errorInfo.message }}
             <span v-if="errorInfo.detail" class="error-detail">{{ errorInfo.detail }}</span>
+            <span v-if="errorInfo.path" class="error-detail">出错位置：{{ errorInfo.path }}</span>
           </div>
-          <ResultPanel :sql="sqlResult" :es-query="esResult" />
+          <ResultPanel :sql="sqlResult" :params="sqlParams" :es-query="esResult" />
         </div>
       </div>
     </main>
