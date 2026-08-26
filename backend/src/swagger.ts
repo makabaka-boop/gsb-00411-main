@@ -91,7 +91,13 @@ const options: swaggerJsdoc.Options = {
           type: 'object',
           properties: {
             success: { type: 'boolean', example: true },
-            sql: { type: 'string', example: "SELECT * FROM users WHERE username LIKE '%test%'" },
+            sql: { type: 'string', example: 'SELECT * FROM users WHERE username LIKE ?' },
+            params: {
+              type: 'array',
+              items: { oneOf: [{ type: 'string' }, { type: 'number' }] },
+              description: '与占位符顺序一一对应的参数',
+              example: ['%test%'],
+            },
           },
         },
         ESResponse: {

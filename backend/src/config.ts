@@ -21,6 +21,7 @@ export const config = {
   // 查询配置
   maxQueryDepth: parseInt(process.env.MAX_QUERY_DEPTH || '10', 10),
   maxRulesPerGroup: parseInt(process.env.MAX_RULES_PER_GROUP || '50', 10),
+  maxQueryNodes: parseInt(process.env.MAX_QUERY_NODES || '100', 10),
   defaultTableName: process.env.DEFAULT_TABLE_NAME || 'users',
   
   // API 配置
